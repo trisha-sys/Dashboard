@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+# Customer data - keep out of GitHub. The deployed app reads the live Google Sheet instead.
+data/*.xlsx
+# Passwords / sheet links
+.streamlit/secrets.toml
