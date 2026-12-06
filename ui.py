@@ -94,6 +94,15 @@ def csv_download(df: pd.DataFrame, name: str, label: str = "Download CSV"):
                        mime="text/csv", icon=":material/download:")
 
 
+def _run_app_if_main():
+    """The cloud app was deployed with ui.py as its main file; if run directly, start the real app."""
+    if __name__ == "__main__":
+        import runpy
+        from pathlib import Path
+
+        runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")
+
+
 def search_filter(df: pd.DataFrame, query: str, cols: list[str]) -> pd.DataFrame:
     if not query:
         return df
@@ -103,3 +112,6 @@ def search_filter(df: pd.DataFrame, query: str, cols: list[str]) -> pd.DataFrame
         if c in df:
             mask |= df[c].astype("string").str.lower().str.contains(q, regex=False, na=False)
     return df[mask]
+
+
+_run_app_if_main()
