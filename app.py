@@ -11,7 +11,6 @@ Data source (first one found wins):
 from __future__ import annotations
 
 import hmac
-import urllib.request
 from pathlib import Path
 
 import pandas as pd
@@ -57,11 +56,10 @@ if not check_password():
 
 
 # --------------------------------------------------------------------------- data
-@st.cache_data(ttl=300, show_spinner="Fetching latest sheet…")
-def fetch_url(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "ops-dashboard"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+@st.cache_data(ttl=300, show_spinner="Fetching latest Google Sheet…")
+def fetch_url(url: str) -> tuple[bytes, str]:
+    """Download the workbook (raw .xlsx or the base64 text our Apps Script returns)."""
+    return dm.fetch_workbook(url), pd.Timestamp.now(tz="Asia/Kolkata").strftime("%d %b %Y, %H:%M")
 
 
 @st.cache_data(show_spinner="Crunching the sheets…")
@@ -88,9 +86,10 @@ if upload is not None:
     xlsx, source_label = upload.getvalue(), f"Uploaded: {upload.name}"
 elif secret("data_url"):
     try:
-        xlsx, source_label = fetch_url(secret("data_url")), "Live Google Sheet"
-    except Exception as e:  # fall back to local copy
-        st.sidebar.warning(f"Couldn't reach the live sheet ({e}). Using the local copy.")
+        xlsx, fetched_at = fetch_url(secret("data_url"))
+        source_label = f"🟢 Live Google Sheet · fetched {fetched_at} IST"
+    except Exception as e:  # fall back to local copy / upload
+        st.sidebar.warning(f"Couldn't load the live Google Sheet: {e}")
 if xlsx is None and (lf := local_file()):
     xlsx, source_label = lf.read_bytes(), f"File: {lf.name}"
 

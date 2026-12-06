@@ -446,6 +446,35 @@ def link_po(po: pd.DataFrame, orders: pd.DataFrame, projects: pd.DataFrame, om: 
 
 
 # --------------------------------------------------------------------------- entry point
+def fetch_workbook(url: str, timeout: int = 90) -> bytes:
+    """Download the workbook from data_url. Accepts raw .xlsx bytes or the base64 text that
+    apps_script/Code.gs returns; raises RuntimeError with a plain-English reason otherwise."""
+    import base64
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"User-Agent": "ops-dashboard"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        body = r.read()
+    if body[:2] == b"PK":  # already an .xlsx (zip)
+        return body
+    text = body.strip()
+    if text.lower().startswith(b"unauthorized"):
+        raise RuntimeError("the Apps Script rejected the key - data_url must end with ?key= and the same "
+                           "value as TOKEN in the script")
+    if text.startswith(b"<"):
+        raise RuntimeError("got a web page instead of data - deploy the Apps Script with "
+                           "'Who has access: Anyone'")
+    if text.lower().startswith(b"error"):
+        raise RuntimeError(f"the Apps Script couldn't export the sheet ({text[:40].decode(errors='ignore')})")
+    try:
+        data = base64.b64decode(text)
+    except Exception as e:
+        raise RuntimeError(f"unexpected response from the Apps Script ({e})") from e
+    if data[:2] != b"PK":
+        raise RuntimeError("the Apps Script response isn't an Excel workbook")
+    return data
+
+
 def load_all(xlsx_bytes: bytes) -> dict:
     xl = pd.ExcelFile(io.BytesIO(xlsx_bytes))
     names = xl.sheet_names
